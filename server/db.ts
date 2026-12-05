@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { isProd } from './env'
+import { useLocalMongod } from './local-mongod'
 
 type Memory = { getUri(db?: string): string; stop(): Promise<unknown> }
 
@@ -18,6 +19,7 @@ export function connectDb(): Promise<typeof mongoose> {
     let uri = process.env.MONGODB_URI
     if (!uri) {
       if (isProd()) throw new Error('MONGODB_URI is not set.')
+      useLocalMongod()
       const pkg = 'mongodb-memory-server'
       const { MongoMemoryReplSet } = await import(/* @vite-ignore */ pkg)
       state.memory = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } })

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
+// Run through `npm test` (scripts/test.mjs) on Windows: see the note there about drive-letter case.
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],

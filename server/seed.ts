@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import type { Types } from 'mongoose'
 import { collections, products as sampleProducts } from '../src/shared/data/catalog'
 import { hashPassword } from './lib/auth'
 import { Category } from './models/Category'
@@ -39,7 +40,8 @@ export async function seedDatabase(opts: { adminEmail?: string; adminPassword?: 
         }
       }))
       // Opening stock is recorded as an adjustment so the ledger matches the stock on hand.
-      await InventoryMovement.insertMany(docs.flatMap((d) => d.variants.filter((v) => v.stock > 0).map((v) => ({
+      type SeededVariant = { _id: Types.ObjectId; sku: string; stock: number }
+      await InventoryMovement.insertMany(docs.flatMap((d) => (d.variants as unknown as SeededVariant[]).filter((v) => v.stock > 0).map((v) => ({
         product: d._id, variant: v._id, sku: v.sku, type: 'adjustment', before: 0, change: v.stock, after: v.stock, reason: 'Opening stock', ref: { kind: 'manual', label: 'Opening stock' },
       }))))
       summary.products = docs.length

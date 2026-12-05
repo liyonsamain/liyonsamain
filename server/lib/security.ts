@@ -19,7 +19,7 @@ export function rateLimit(name: string, max: number, windowSec: number, key?: (c
     const doc = await RateLimit.findOneAndUpdate(
       { key: id },
       { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date((window + 1) * windowSec * 1000) } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     )
     if (doc.count > max) {
       const retry = (window + 1) * windowSec - Math.floor(Date.now() / 1000)
