@@ -1,0 +1,46 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-pink: #FF2E93;
+  --color-pink-deep: #E0177A;
+  --color-purple: #873BDA;
+  --color-blush: #FFC6E0;
+  --color-blush-soft: #FFE3EF;
+  --color-lavender: #D9B8FF;
+  --color-butter: #FFE66D;
+  --color-mint: #A8E8CF;
+  --color-sky: #A9DDF8;
+  --color-cream: #FFF5E8;
+  --color-plum: #48234F;
+  --color-plum-soft: #7A5A80;
+  --color-line: #F1DCE6;
+  --color-success: #2E8B63;
+  --color-danger: #D6334F;
+  --color-warning: #B7791F;
+
+  --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Nunito Sans", system-ui, sans-serif;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgba(72, 35, 79, 0.04), 0 8px 24px -12px rgba(72, 35, 79, 0.18);
+  --ease-out-soft: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html, body, #root {
+  background: #FFFBF6;
+  color: var(--color-plum);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
