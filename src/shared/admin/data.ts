@@ -50,7 +50,9 @@ export const costOf = (id: string) => {
 
 export const skuOf = (id: string) => {
   const p = products.find((x) => x.id === id)
-  const pre = { 'hair-candy': 'HC', 'study-bunny': 'SB', 'charm-world': 'CW', 'pretty-things': 'PT', 'daily-cutie': 'DC', 'giftie-corner': 'GC' }[p?.collection ?? 'hair-candy']
+  if (p?.sku) return p.sku
+  const prefixes: Record<string, string> = { 'hair-candy': 'HC', 'study-bunny': 'SB', 'charm-world': 'CW', 'pretty-things': 'PT', 'daily-cutie': 'DC', 'giftie-corner': 'GC' }
+  const pre = prefixes[p?.collection ?? 'hair-candy'] ?? 'LY'
   return `${pre}-${String(products.indexOf(p!) + 101).padStart(4, '0')}`
 }
 

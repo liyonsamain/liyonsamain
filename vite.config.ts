@@ -18,6 +18,8 @@ function liyonsaApi(): Plugin {
       const env = loadEnv(server.config.mode, root, '')
       for (const [k, v] of Object.entries(env)) process.env[k] ??= v
       server.middlewares.use(async (req, res, next) => {
+        // Same rewrites as vercel.json.
+        if (req.url === '/sitemap.xml' || req.url === '/robots.txt') req.url = `/api${req.url}`
         if (!req.url?.startsWith('/api/') && req.url !== '/api') return next()
         try {
           const [{ app }, { getRequestListener }] = await Promise.all([

@@ -11,7 +11,18 @@ type Props = Partial<typeof args>
 export default function CollectionPage(props: Props) {
   const { collection } = { ...args, ...props }
   const shop = useShop()
-  const c = findCollection(collection) ?? collections[0]
+  const c = findCollection(collection)
+  if (!c) {
+    return (
+      <SiteShell>
+        <div className="mx-auto max-w-lg px-4 py-24 text-center">
+          <h1 className="font-display text-4xl font-semibold">We couldn’t find that collection</h1>
+          <p className="mt-3 text-plum-soft">It may have been renamed. Have a look at everything instead.</p>
+          <button onClick={() => shop.navigate('shop', { filter: 'all' })} className="mt-8 inline-flex h-12 items-center rounded-full bg-pink px-7 font-bold text-white hover:bg-pink-deep">Shop All</button>
+        </div>
+      </SiteShell>
+    )
+  }
   const navLabel = c.id === 'giftie-corner' ? 'Gift Sets' : c.name
   const related = products.filter((p) => p.collection !== c.id && (p.badge === 'Best Seller' || p.badge === 'Customer Favourite')).slice(0, 4)
   const others = collections.filter((x) => x.id !== c.id)

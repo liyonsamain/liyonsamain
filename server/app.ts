@@ -5,6 +5,8 @@ import { notFound, ok, toErrorResponse } from './lib/http'
 import { sameOriginWrites, securityHeaders } from './lib/security'
 import { admin } from './routes/admin'
 import { auth } from './routes/auth'
+import { catalog } from './routes/catalog'
+import { seo } from './routes/seo'
 import { seedDatabase } from './seed'
 // Models are imported so their indexes are registered before the first connection.
 import './models/User'
@@ -33,6 +35,8 @@ app.use('*', loadUser)
 app.get('/health', async (c) => ok(c, { status: 'ok', database: 'connected', transactions: await supportsTransactions(), inMemory: Boolean(process.env.LIYONSA_MEMORY_DB) }))
 app.route('/auth', auth)
 app.route('/admin', admin)
+app.route('/', catalog)
+app.route('/', seo)
 
 app.notFound(() => { throw notFound('No such API endpoint.') })
 app.onError((err, c) => toErrorResponse(err, c))

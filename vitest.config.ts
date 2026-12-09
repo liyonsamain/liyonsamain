@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config'
 // Run through `npm test` (scripts/test.mjs) on Windows: see the note there about drive-letter case.
 export default defineConfig({
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     environment: 'node',
     globalSetup: ['tests/global-setup.ts'],
     setupFiles: ['tests/setup.ts'],

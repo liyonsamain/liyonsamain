@@ -64,8 +64,8 @@ A **Magic Patterns UI export**: a Vite 8 + React 18 + TypeScript + Tailwind 4 mu
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1. Foundation | URL routing; API skeleton; database connection; models (User, Category, Product with variants, InventoryMovement, RateLimit); authentication (register, login, logout, me, forgot/reset, change password); admin guard; seed; tests | **Done** (see report) |
-| 2. Storefront on real data | Catalogue API (categories, product list with filters/sort/pagination, product detail, search); storefront screens read from the API with loading and error states; SEO (per-page titles and meta, sitemap, robots) | Next |
+| 1. Foundation | URL routing; API skeleton; database connection; models (User, Category, Product with variants, InventoryMovement, RateLimit); authentication (register, login, logout, me, forgot/reset, change password); admin guard; seed; tests | **Done** |
+| 2. Storefront on real data | Catalogue API (categories, product list with filters/sort/pagination, product detail, search suggestions); storefront screens read from the API with loading and error states; SEO (per-page titles and meta, canonical, Open Graph, product JSON-LD, sitemap, robots) | **Done**: the app loads `/api/catalog` at start-up and swaps it in for the sample data. The admin still shows sample data until Phase 4. |
 | 3. Shopping | Persistent cart for guests and accounts; wishlist; server-side pricing, coupons and delivery; checkout with transactions, idempotency and no overselling; COD; online-payment placeholder; order confirmation; customer account (profile, addresses, orders, tracking, cancellation) | |
 | 4. Admin core | Admin login and route guard; dashboard; products (CRUD, variants, images, archive); categories; orders (status flow with history, stock restore once); inventory movements; suppliers; purchases (receive once); customers | |
 | 5. Business features | Coupons (start/end, max discount, per-customer limit); reviews (verified purchase, moderation); reports from real orders and costs; website content; settings (delivery, payments, low-stock threshold) | |

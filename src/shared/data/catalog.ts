@@ -16,7 +16,8 @@ export const IMG = {
   packaging: 'https://cdn.magicpatterns.com/patterns/generated-images/6da88c2b-5acb-4ba7-a861-b22cbd615aa0.jpg',
 }
 
-export type CollectionId = 'hair-candy' | 'study-bunny' | 'charm-world' | 'pretty-things' | 'daily-cutie' | 'giftie-corner'
+/** A collection's slug. The six launch collections are listed for reference; admins can add more. */
+export type CollectionId = 'hair-candy' | 'study-bunny' | 'charm-world' | 'pretty-things' | 'daily-cutie' | 'giftie-corner' | (string & {})
 
 export type Collection = {
   id: CollectionId
@@ -26,6 +27,8 @@ export type Collection = {
   image: string
   tint: string
   types: string[]
+  seoTitle?: string
+  seoDescription?: string
 }
 
 export const collections: Collection[] = [
@@ -55,6 +58,16 @@ export type Product = {
   reviews: number
   colours?: string[]
   blurb: string
+  /** Fields below come from the database (absent in the Magic Patterns sample data). */
+  sku?: string
+  variants?: { id: string; name: string; sku: string; stock: number }[]
+  bestSeller?: boolean
+  featured?: boolean
+  lowStock?: boolean
+  imageAlt?: string
+  description?: string
+  seoTitle?: string
+  seoDescription?: string
 }
 
 const p = (x: Omit<Product, 'gallery'> & { gallery?: string[] }): Product => ({
