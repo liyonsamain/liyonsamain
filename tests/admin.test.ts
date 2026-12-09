@@ -115,7 +115,7 @@ describe('categories', () => {
 describe('uploads', () => {
   const upload = (bytes: Uint8Array, name: string, type: string) => {
     const form = new FormData()
-    form.append('file', new File([bytes], name, { type }))
+    form.append('file', new File([bytes as Uint8Array<ArrayBuffer>], name, { type }))
     return app.request('/api/admin/uploads', { method: 'POST', body: form, headers: { cookie: [...admin.cookies].map(([k, v]) => `${k}=${v}`).join('; '), 'x-forwarded-for': admin.ip } })
   }
   const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82])
