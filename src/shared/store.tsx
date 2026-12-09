@@ -4,6 +4,7 @@ import { StockMove, stockMoves, today } from './admin/stock'
 import { nextPurchaseId, Purchase, purchases, Supplier, suppliers } from './admin/purchasing'
 import { Expense, expenses } from './admin/reports'
 import { defaultContent, defaultSettings, Settings, SiteContent, Subscriber, subscribers } from './admin/content'
+import { api, ApiError, orderTokens, type ApiCart, type ApiOrder, type ApiStore, type ApiUser } from './api'
 import { Coupon, couponDiscount, couponLabel, coupons as sampleCoupons, couponState, Customer, customers, Review, reviews } from './admin/people'
 
 export type Params = Record<string, string | undefined>
@@ -33,31 +34,56 @@ export type ShopState = {
   content: SiteContent
   subscribers: Subscriber[]
   settings: Settings
+  /* Live shopping state (routed app). In the Magic Patterns canvas these stay empty. */
+  /** Signed-in customer, or null for a guest. */
+  user: ApiUser | null
+  /** Server-calculated totals for the bag; null in the canvas (local totals are used). */
+  quote: ApiCart['quote'] | null
+  /** Server details per bag line (price, stock left, problems). */
+  cartLines: ApiCart['lines']
+  couponLabel: string | null
+  /** Public store settings: delivery charges and payment options. */
+  store: ApiStore | null
 }
 
-export type Order = {
-  number: string
-  name: string
-  phone: string
-  address: string
-  payment: string
-  lines: CartLine[]
-  coupon: string | null
+/** A placed order, as the confirmation and account pages show it. */
+export type Order = ApiOrder
+
+export type CheckoutInput = {
+  customer: { name: string; phone: string; email?: string }
+  address: { line: string; city: string; district: string; notes?: string }
+  payment: 'cod' | 'online'
+  saveAddress?: boolean
 }
 
 type Listener = () => void
+type CouponResult = { ok: true } | { ok: false; error: string }
 
-/** `onNavigate` lets the real app mirror in-app navigation into the browser URL. The Magic Patterns canvas doesn't pass it. */
-export function createShop(initial?: Partial<ShopState>, options?: { onNavigate?: (route: Route) => void }) {
+const RECENT_KEY = 'ly_recent'
+const readRecent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') } catch { return [] } }
+const saveRecent = (ids: string[]) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(ids)) } catch { /* storage unavailable */ } }
+
+/**
+ * `onNavigate` lets the real app mirror in-app navigation into the browser URL.
+ * `remote` makes bag, wishlist, coupons, checkout and accounts use the API instead of memory.
+ * The Magic Patterns canvas passes neither and keeps its in-memory sample behaviour.
+ */
+export function createShop(initial?: Partial<ShopState>, options?: { onNavigate?: (route: Route) => void; remote?: boolean }) {
+  const remote = !!options?.remote
   let state: ShopState = {
     route: { page: 'home' },
-    cart: [
+    cart: remote ? [] : [
       { key: 'satin-scrunchie|Pastel mix', productId: 'satin-scrunchie', variant: 'Pastel mix', qty: 2 },
       { key: 'mini-plush-keychain|', productId: 'mini-plush-keychain', qty: 1 },
       { key: 'gold-bow-earrings|', productId: 'gold-bow-earrings', qty: 1 },
     ],
-    wishlist: ['ribbon-hair-bow', 'quilted-makeup-pouch', 'bunny-bag-charm', 'mini-travel-pouch'],
-    recent: ['bunny-notebook', 'cute-phone-charm', 'heart-necklace', 'pink-mini-claw-clip'],
+    wishlist: remote ? [] : ['ribbon-hair-bow', 'quilted-makeup-pouch', 'bunny-bag-charm', 'mini-travel-pouch'],
+    recent: remote ? readRecent() : ['bunny-notebook', 'cute-phone-charm', 'heart-necklace', 'pink-mini-claw-clip'],
+    user: null,
+    quote: null,
+    cartLines: [],
+    couponLabel: null,
+    store: null,
     coupon: null,
     notice: null,
     lastOrder: null,
@@ -85,6 +111,23 @@ export function createShop(initial?: Partial<ShopState>, options?: { onNavigate?
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => set({ notice: null }), 2400)
   }
+  /** Replaces bag, wishlist, coupon and totals with what the server returned. */
+  const applyCart = (v: ApiCart) => set({
+    cart: v.lines.map((l) => ({ key: l.key, productId: l.productId, variant: l.variant, qty: l.qty })),
+    cartLines: v.lines,
+    wishlist: v.wishlist,
+    coupon: v.coupon?.code ?? null,
+    couponLabel: v.coupon?.label || null,
+    quote: v.quote,
+  })
+  /** Runs an API call, showing its error as a toast. Returns undefined on failure. */
+  const attempt = async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+    try { return await fn() } catch (e) { toast(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.'); return undefined }
+  }
+  const lineRef = (key: string) => {
+    const l = state.cart.find((x) => x.key === key)
+    return l ? { product: l.productId, variant: l.variant } : null
+  }
   /** Marks an ordered purchase as received and adds every line to stock with a "Received" movement. */
   const receivePurchase = (id: string) => {
     const po = state.purchases.find((p) => p.id === id)
@@ -111,12 +154,31 @@ export function createShop(initial?: Partial<ShopState>, options?: { onNavigate?
       set({ route: { page, params } })
       if (page === 'product' && params?.id) {
         set({ recent: [params.id, ...state.recent.filter((r) => r !== params.id)].slice(0, 8) })
+        if (remote) saveRecent(state.recent)
       }
       options?.onNavigate?.({ page, params })
     },
     /** Sets the route without notifying the router (used for browser back/forward). */
     setRoute: (route: Route) => set({ route }),
-    addToCart: (productId: string, variant?: string, qty = 1) => {
+    /** Loads the signed-in user, bag and store settings (routed app start-up). */
+    init: async () => {
+      if (!remote) return
+      const [me, cart, store] = await Promise.all([
+        api<{ user: ApiUser | null }>('GET', '/auth/me'),
+        api<ApiCart>('GET', '/cart'),
+        api<ApiStore>('GET', '/store'),
+      ])
+      set({ user: me.user, store })
+      applyCart(cart)
+    },
+    addToCart: async (productId: string, variant?: string, qty = 1) => {
+      if (remote) {
+        const v = await attempt(() => api<ApiCart>('POST', '/cart/items', { product: productId, variant, qty }))
+        if (!v) return
+        applyCart(v)
+        toast(v.notice ?? `${findProduct(productId).name} added to your bag ♡`)
+        return
+      }
       const key = `${productId}|${variant ?? ''}`
       const existing = state.cart.find((l) => l.key === key)
       set({
@@ -126,16 +188,99 @@ export function createShop(initial?: Partial<ShopState>, options?: { onNavigate?
       })
       toast(`${findProduct(productId).name} added to your bag ♡`)
     },
-    setQty: (key: string, qty: number) =>
-      set({ cart: qty <= 0 ? state.cart.filter((l) => l.key !== key) : state.cart.map((l) => (l.key === key ? { ...l, qty } : l)) }),
-    removeLine: (key: string) => set({ cart: state.cart.filter((l) => l.key !== key) }),
-    clearCart: () => set({ cart: [], coupon: null }),
-    toggleWishlist: (id: string) => {
+    setQty: async (key: string, qty: number) => {
+      if (remote) {
+        const ref = lineRef(key)
+        if (!ref) return
+        const v = await attempt(() => api<ApiCart>('PATCH', '/cart/items', { ...ref, qty: Math.max(0, qty) }))
+        if (v) { applyCart(v); if (v.notice) toast(v.notice) }
+        return
+      }
+      set({ cart: qty <= 0 ? state.cart.filter((l) => l.key !== key) : state.cart.map((l) => (l.key === key ? { ...l, qty } : l)) })
+    },
+    removeLine: async (key: string) => {
+      if (remote) {
+        const ref = lineRef(key)
+        if (!ref) return
+        const v = await attempt(() => api<ApiCart>('PATCH', '/cart/items', { ...ref, qty: 0 }))
+        if (v) applyCart(v)
+        return
+      }
+      set({ cart: state.cart.filter((l) => l.key !== key) })
+    },
+    clearCart: async () => {
+      if (remote) { const v = await attempt(() => api<ApiCart>('DELETE', '/cart')); if (v) applyCart(v); return }
+      set({ cart: [], coupon: null })
+    },
+    toggleWishlist: async (id: string) => {
+      if (remote) {
+        const v = await attempt(() => api<ApiCart>('POST', '/cart/wishlist', { product: id }))
+        if (v) { applyCart(v); toast(v.saved ? 'Saved to your wishlist ♡' : 'Removed from your wishlist') }
+        return
+      }
       const has = state.wishlist.includes(id)
       set({ wishlist: has ? state.wishlist.filter((w) => w !== id) : [id, ...state.wishlist] })
       toast(has ? 'Removed from your wishlist' : 'Saved to your wishlist ♡')
     },
-    applyCoupon: (code: string | null) => set({ coupon: code }),
+    /** Applies (or with null, removes) a coupon. The server decides whether it's valid. */
+    applyCoupon: async (code: string | null): Promise<CouponResult> => {
+      if (remote) {
+        try {
+          applyCart(code ? await api<ApiCart>('POST', '/cart/coupon', { code }) : await api<ApiCart>('DELETE', '/cart/coupon'))
+          return { ok: true }
+        } catch (e) {
+          return { ok: false, error: e instanceof ApiError ? e.message : 'Something went wrong. Please try again.' }
+        }
+      }
+      if (!code) { set({ coupon: null }); return { ok: true } }
+      const check = checkCoupon(code, cartTotals(state.cart, null).subtotal)
+      if (!check.ok) return check
+      set({ coupon: check.coupon.code })
+      return { ok: true }
+    },
+    /**
+     * Places the order. Throws ApiError (with field errors or bag issues) on failure.
+     * `key` must stay the same for retries of one checkout so it is never placed twice.
+     */
+    checkout: async (input: CheckoutInput, key: string): Promise<Order> => {
+      if (remote) {
+        try {
+          const res = await api<{ order: ApiOrder; accessToken: string | null }>('POST', '/checkout', input, { 'idempotency-key': key })
+          if (res.accessToken) orderTokens.set(res.order.number, res.accessToken)
+          set({ lastOrder: res.order })
+          applyCart(await api<ApiCart>('GET', '/cart'))
+          return res.order
+        } catch (e) {
+          // The bag changed (sold out, price or coupon): refresh it so the page can show why.
+          if (e instanceof ApiError && e.status === 409) applyCart(await api<ApiCart>('GET', '/cart').catch(() => ({ lines: [], wishlist: state.wishlist, coupon: null, quote: state.quote! })))
+          throw e
+        }
+      }
+      const t = cartTotals(state.cart, state.coupon)
+      const order: Order = {
+        number: `LY-${10400 + Math.floor(Math.random() * 90)}`, status: 'Pending', createdAt: new Date().toISOString(),
+        customer: input.customer, address: input.address,
+        items: t.lines.map((l) => ({ productId: l.productId, name: l.product.name, variant: l.variant, image: l.product.image, unitPrice: l.product.price, qty: l.qty, lineTotal: l.product.price * l.qty })),
+        subtotal: t.subtotal, discount: t.discount, delivery: t.delivery, total: t.total, coupon: state.coupon ?? undefined,
+        payment: { method: input.payment, label: input.payment === 'cod' ? 'Cash on Delivery' : 'Online Payment', status: 'Pending' },
+        history: [{ status: 'Pending', at: new Date().toISOString() }], canCancel: true,
+      }
+      set({ lastOrder: order, cart: [], coupon: null })
+      return order
+    },
+    setUser: (user: ApiUser | null) => set({ user }),
+    /** Signs in or registers, then reloads the bag (the server merges the guest bag in). */
+    signIn: async (path: '/auth/login' | '/auth/register' | '/auth/reset-password', body: object) => {
+      const { user } = await api<{ user: ApiUser }>('POST', path, body)
+      set({ user })
+      if (remote) applyCart(await api<ApiCart>('GET', '/cart'))
+      return user
+    },
+    signOut: async () => {
+      await api('POST', '/auth/logout', {}).catch(() => undefined)
+      set({ user: null, lastOrder: null })
+      applyCart(await api<ApiCart>('GET', '/cart').catch(() => ({ lines: [], wishlist: [], coupon: null, quote: { count: 0, subtotal: 0, discount: 0, delivery: 0, total: 0, freeDeliveryOver: 0, couponError: null, blocked: false } })))
+    },
     /** Records a stock movement and updates the on-hand count. Stock never goes below zero. */
     adjustStock: (m: Omit<StockMove, 'id' | 'date' | 'by'> & { by?: string }) => {
       const current = state.stock[m.product] ?? 0
@@ -166,12 +311,8 @@ export function createShop(initial?: Partial<ShopState>, options?: { onNavigate?
     update: (patch: Partial<Pick<ShopState, 'customers' | 'coupons' | 'reviews' | 'expenses' | 'content' | 'subscribers' | 'settings'>>) => set(patch),
     cancelPurchase: (id: string) =>
       set({ purchases: state.purchases.map((p) => (p.id === id && p.status === 'Ordered' ? { ...p, status: 'Cancelled' } : p)) }),
-    placeOrder: (o: Omit<Order, 'lines' | 'coupon' | 'number'>) => {
-      const number = `LY-${10400 + Math.floor(Math.random() * 90)}`
-      set({ lastOrder: { ...o, number, lines: state.cart, coupon: state.coupon }, cart: [], coupon: null })
-      return number
-    },
     toast,
+    remote,
   }
 }
 
@@ -224,4 +365,30 @@ export function cartTotals(cart: CartLine[], coupon: string | null) {
   const delivery = subtotal === 0 || subtotal >= FREE_DELIVERY_OVER ? 0 : DELIVERY_FEE
   const count = lines.reduce((s, l) => s + l.qty, 0)
   return { lines, subtotal, discount, delivery, total: subtotal - discount + delivery, count, couponError: check && !check.ok ? check.error : null }
+}
+
+type BagLine = CartLine & { product: Product; unitPrice: number; lineTotal: number; available?: number; issue?: 'unavailable' | 'insufficient_stock' | null }
+
+/**
+ * The totals screens should show. In the routed app these are the server's numbers
+ * (prices, coupon and delivery checked there); in the Magic Patterns canvas, local ones.
+ */
+export function bagTotals(s: Pick<ShopState, 'cart' | 'coupon' | 'quote' | 'cartLines' | 'couponLabel'>) {
+  if (!s.quote) {
+    const t = cartTotals(s.cart, s.coupon)
+    return {
+      ...t,
+      lines: t.lines.map((l): BagLine => ({ ...l, unitPrice: l.product.price, lineTotal: l.product.price * l.qty })),
+      couponLabel: s.coupon ? COUPONS[s.coupon]?.label ?? null : null,
+      freeDeliveryOver: FREE_DELIVERY_OVER,
+      blocked: false,
+    }
+  }
+  const q = s.quote
+  const lines: BagLine[] = s.cartLines.map((l) => {
+    const known = products.find((p) => p.id === l.productId)
+    const product: Product = known ?? { id: l.productId, name: l.name, image: l.image, gallery: [l.image], price: l.unitPrice, collection: '', type: 'Accessories', stock: 0, rating: 0, reviews: 0, blurb: '' }
+    return { key: l.key, productId: l.productId, variant: l.variant, qty: l.qty, product, unitPrice: l.unitPrice, lineTotal: l.lineTotal, available: l.available, issue: l.issue }
+  })
+  return { lines, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, total: q.total, count: q.count, couponError: q.couponError, couponLabel: s.couponLabel, freeDeliveryOver: q.freeDeliveryOver, blocked: q.blocked }
 }

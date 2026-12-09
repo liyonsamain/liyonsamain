@@ -3,6 +3,7 @@ import type { Types } from 'mongoose'
 import { collections, products as sampleProducts } from '../src/shared/data/catalog'
 import { hashPassword } from './lib/auth'
 import { Category } from './models/Category'
+import { Coupon } from './models/Coupon'
 import { InventoryMovement } from './models/InventoryMovement'
 import { Product } from './models/Product'
 import { User } from './models/User'
@@ -15,7 +16,7 @@ const SKU_PREFIX: Record<string, string> = { 'hair-candy': 'HC', 'study-bunny': 
  */
 export async function seedDatabase(opts: { adminEmail?: string; adminPassword?: string; log?: (m: string) => void } = {}) {
   const log = opts.log ?? (() => {})
-  const summary = { categories: 0, products: 0, admin: null as null | { email: string; password?: string } }
+  const summary = { categories: 0, products: 0, coupons: 0, admin: null as null | { email: string; password?: string } }
 
   if ((await Category.estimatedDocumentCount()) === 0) {
     const cats = await Category.insertMany(collections.map((c, i) => ({
@@ -46,6 +47,18 @@ export async function seedDatabase(opts: { adminEmail?: string; adminPassword?: 
       }))))
       summary.products = docs.length
     }
+  }
+
+  if ((await Coupon.estimatedDocumentCount()) === 0) {
+    const day = 86400_000
+    await Coupon.insertMany([
+      { code: 'CUTE10', type: 'percentage', value: 10, minOrder: 1500, maxDiscount: 1000, expiresAt: new Date(Date.now() + 45 * day), usageLimit: 300, perCustomerLimit: 1, note: 'Instagram bio code' },
+      { code: 'HELLOLOVE', type: 'fixed', value: 300, minOrder: 2000, expiresAt: new Date(Date.now() + 12 * day), usageLimit: 100, perCustomerLimit: 1, note: 'Welcome code for newsletter subscribers' },
+      { code: 'BESTIE200', type: 'fixed', value: 200, minOrder: 1500, expiresAt: new Date(Date.now() + 70 * day), usageLimit: 150, perCustomerLimit: 2 },
+      { code: 'LAUNCH15', type: 'percentage', value: 15, minOrder: 2500, expiresAt: new Date(Date.now() - 20 * day), usageLimit: 200, used: 200, note: 'Store launch week' },
+      { code: 'TIKTOK5', type: 'percentage', value: 5, active: false, perCustomerLimit: 0, note: 'Paused until the next TikTok campaign' },
+    ])
+    summary.coupons = 5
   }
 
   if (!(await User.exists({ role: 'admin' }))) {

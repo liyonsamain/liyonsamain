@@ -5,7 +5,10 @@ import { notFound, ok, toErrorResponse } from './lib/http'
 import { sameOriginWrites, securityHeaders } from './lib/security'
 import { admin } from './routes/admin'
 import { auth } from './routes/auth'
+import { account } from './routes/account'
+import { cart } from './routes/cart'
 import { catalog } from './routes/catalog'
+import { orders } from './routes/orders'
 import { seo } from './routes/seo'
 import { seedDatabase } from './seed'
 // Models are imported so their indexes are registered before the first connection.
@@ -14,6 +17,10 @@ import './models/Category'
 import './models/Product'
 import './models/InventoryMovement'
 import './models/RateLimit'
+import './models/Cart'
+import './models/Order'
+import './models/Coupon'
+import './models/Settings'
 
 let seeded: Promise<unknown> | undefined
 
@@ -37,6 +44,9 @@ app.route('/auth', auth)
 app.route('/admin', admin)
 app.route('/', catalog)
 app.route('/', seo)
+app.route('/cart', cart)
+app.route('/account', account)
+app.route('/', orders)
 
 app.notFound(() => { throw notFound('No such API endpoint.') })
 app.onError((err, c) => toErrorResponse(err, c))

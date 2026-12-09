@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Heart, ShoppingBag, X } from 'lucide-react'
 import { SiteShell } from '../shared/components/SiteShell'
 import { Breadcrumbs, Button, HeartGlyph, Sparkle } from '../shared/components/ui'
-import { findProduct, rs } from '../shared/data/catalog'
+import { findProduct, products, rs } from '../shared/data/catalog'
 import { useShop } from '../shared/store'
 
 type Props = Partial<typeof args>
@@ -11,7 +11,8 @@ type Props = Partial<typeof args>
 export default function Wishlist(props: Props) {
   const { state } = { ...args, ...props }
   const shop = useShop()
-  const items = state === 'empty' ? [] : shop.wishlist.map(findProduct)
+  // Skip products that are no longer in the shop (unpublished or removed).
+  const items = state === 'empty' ? [] : shop.wishlist.filter((id) => products.some((p) => p.id === id)).map(findProduct)
 
   return (
     <SiteShell>

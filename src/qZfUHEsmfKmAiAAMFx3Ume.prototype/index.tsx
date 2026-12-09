@@ -66,7 +66,9 @@ export default function Storefront(props: Props) {
   })
   // The routed app (src/app) passes one shared, URL-aware shop; the canvas uses its own.
   const shop = props.shop ?? own
-  const { route } = useSyncExternalStore(shop.subscribe, shop.getState, shop.getState)
+  const { route, user } = useSyncExternalStore(shop.subscribe, shop.getState, shop.getState)
+  // Routed app: real session. Canvas: the `signedIn` control.
+  const isSignedIn = shop.remote ? !!user : signedIn
 
   useEffect(() => {
     if (bag === 'empty') shop.clearCart()
@@ -88,8 +90,9 @@ export default function Storefront(props: Props) {
     case 'cart': screen = <Cart />; break
     case 'checkout': screen = <Checkout />; break
     case 'confirmation': screen = <OrderConfirmation orderNumber={p.order ?? 'LY-10428'} customerName={p.name ?? 'Sanduni Perera'} paymentMethod={p.payment ?? 'Cash on Delivery'} />; break
-    case 'auth': screen = <SignIn mode={p.mode ?? 'login'} />; break
-    case 'account': screen = signedIn ? <MyAccount tab={p.tab ?? 'dashboard'} /> : <SignIn mode="login" />; break
+    case 'auth': screen = <SignIn mode={p.mode ?? 'login'} resetToken={p.token} next={p.next} />; break
+    // Guests can still track an order (number + mobile); everything else in the account needs a sign-in.
+    case 'account': screen = isSignedIn || p.tab === 'tracking' ? <MyAccount tab={p.tab ?? 'dashboard'} order={p.order} guest={!isSignedIn} /> : <SignIn mode="login" next="account" />; break
     case 'about': screen = <About />; break
     case 'contact': screen = <Contact />; break
     case 'faq': screen = <FAQ />; break

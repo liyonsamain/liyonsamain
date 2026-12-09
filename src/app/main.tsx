@@ -18,6 +18,7 @@ function makeShop() {
   return createShop(
     { route: urlToRoute(window.location) },
     {
+      remote: true,
       onNavigate: (route) => {
         const url = routeToUrl(route)
         if (url !== window.location.pathname + window.location.search) window.history.pushState(null, '', url)
@@ -53,8 +54,11 @@ function Boot() {
   useEffect(() => {
     const ctl = new AbortController()
     setState({ status: 'loading' })
+    const shop = makeShop()
+    // Catalogue, then session + bag + store settings (the bag view needs product data).
     loadCatalog(ctl.signal)
-      .then(() => setState({ status: 'ready', shop: makeShop() }))
+      .then(() => shop.init())
+      .then(() => setState({ status: 'ready', shop }))
       .catch((e: Error) => { if (!ctl.signal.aborted) setState({ status: 'error', message: e.message }) })
     return () => ctl.abort()
   }, [attempt])

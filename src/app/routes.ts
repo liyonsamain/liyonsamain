@@ -13,7 +13,7 @@ const STATIC: Record<string, string> = {
   suppliers: '/admin/suppliers', purchases: '/admin/purchases', customers: '/admin/customers', discounts: '/admin/discounts',
   reviews: '/admin/reviews', reports: '/admin/reports', content: '/admin/content', settings: '/admin/settings',
 }
-const AUTH_PATH: Record<string, string> = { login: '/login', register: '/register', forgot: '/forgot-password' }
+const AUTH_PATH: Record<string, string> = { login: '/login', register: '/register', forgot: '/forgot-password', reset: '/reset-password' }
 
 function withQuery(path: string, params: Params | undefined, used: string[]) {
   const q = new URLSearchParams()
@@ -72,6 +72,7 @@ export function urlToRoute(loc: { pathname: string; search: string }): Route {
     case 'login': return r('auth', { mode: 'login' })
     case 'register': return r('auth', { mode: 'register' })
     case 'forgot-password': return r('auth', { mode: 'forgot' })
+    case 'reset-password': return r('auth', { mode: 'reset' })
     case 'account': return r('account', { tab: b ?? 'dashboard' })
     case 'policies': return r('policy', { doc: b ?? 'delivery' })
     case 'wishlist': case 'cart': case 'checkout': case 'about': case 'contact': case 'faq': return r(a)

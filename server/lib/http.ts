@@ -34,7 +34,8 @@ export async function body<T>(c: Context, schema: ZodType<T>): Promise<T> {
 
 export function toErrorResponse(err: unknown, c: Context) {
   if (err instanceof ApiError) {
-    return c.json({ ok: false as const, error: { code: err.code, message: err.message, ...(err.fields ? { fields: err.fields } : {}) } }, err.status)
+    const issues = (err as ApiError & { issues?: unknown[] }).issues
+    return c.json({ ok: false as const, error: { code: err.code, message: err.message, ...(err.fields ? { fields: err.fields } : {}), ...(issues ? { issues } : {}) } }, err.status)
   }
   if (err instanceof ZodError) {
     const fields: Record<string, string> = {}

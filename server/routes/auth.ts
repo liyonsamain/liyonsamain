@@ -6,6 +6,7 @@ import { ApiError, badRequest, body, ok, unauthorized } from '../lib/http'
 import { rateLimit } from '../lib/security'
 import { mobile, name, normalizeMobile, optionalEmail, password } from '../lib/validate'
 import { User } from '../models/User'
+import { mergeGuestCart } from '../services/cart'
 
 export const auth = new Hono<AppEnv>()
 
@@ -37,6 +38,7 @@ auth.post('/register', rateLimit('register', 5, 3600), async (c) => {
   }
   const user = await User.create({ name: input.name, phone: input.phone, email: input.email, passwordHash: await hashPassword(input.password), role: 'customer' })
   await startSession(c, user)
+  await mergeGuestCart(c, user._id)
   return ok(c, { user: user.toJSON() }, 201)
 })
 
@@ -50,6 +52,7 @@ auth.post('/login', rateLimit('login-ip', 30, 900), rateLimit('login-account', 8
   user.lastLoginAt = new Date()
   await user.save()
   await startSession(c, user)
+  await mergeGuestCart(c, user._id)
   return ok(c, { user: user.toJSON() })
 })
 
@@ -84,6 +87,7 @@ auth.post('/reset-password', rateLimit('reset', 10, 3600), async (c) => {
   user.tokenVersion = (user.tokenVersion ?? 0) + 1
   await user.save()
   await startSession(c, user)
+  await mergeGuestCart(c, user._id)
   return ok(c, { user: user.toJSON() })
 })
 
