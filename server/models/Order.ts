@@ -64,6 +64,19 @@ OrderSchema.index({ createdAt: -1 })
 OrderSchema.index({ 'coupon.code': 1, status: 1 })
 
 export type OrderT = InferSchemaType<typeof OrderSchema>
+
+/** A stored order as read with `.lean<OrderRecord>()`: required sub-documents typed as present. */
+export type OrderRecord = Omit<OrderT, 'customer' | 'address' | 'payment' | 'items' | 'statusHistory' | 'internalNotes'> & {
+  _id: import('mongoose').Types.ObjectId
+  createdAt: Date
+  updatedAt: Date
+  customer: { name: string; phone: string; email?: string | null }
+  address: { line: string; city: string; district: string; notes?: string | null }
+  payment: { method: 'cod' | 'online'; status: PaymentStatus }
+  items: { product: import('mongoose').Types.ObjectId; variant: import('mongoose').Types.ObjectId; slug: string; sku: string; name: string; variantName?: string | null; image?: string | null; unitPrice: number; unitCost: number; qty: number; lineTotal: number }[]
+  statusHistory: { status: OrderStatus; at: Date; by: string; note?: string | null }[]
+  internalNotes: { text: string; by: string; at: Date }[]
+}
 export const Order = (mongoose.models.Order as mongoose.Model<OrderT>) ?? mongoose.model('Order', OrderSchema)
 
 /** Sequential order numbers (LY-10001, LY-10002, …). */

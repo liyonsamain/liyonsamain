@@ -11,6 +11,9 @@ import { catalog } from './routes/catalog'
 import { orders } from './routes/orders'
 import { seo } from './routes/seo'
 import { seedDatabase } from './seed'
+import { readImage } from './services/storage'
+import './models/ActivityLog'
+import './models/Purchase'
 // Models are imported so their indexes are registered before the first connection.
 import './models/User'
 import './models/Category'
@@ -47,6 +50,15 @@ app.route('/', seo)
 app.route('/cart', cart)
 app.route('/account', account)
 app.route('/', orders)
+
+/** Uploaded images (development storage). Cached for a year: file names are unique. */
+app.get('/uploads/:name', async (c) => {
+  const img = await readImage(c.req.param('name'))
+  if (!img) throw notFound('Image not found.')
+  c.header('Content-Type', img.mime)
+  c.header('Cache-Control', 'public, max-age=31536000, immutable')
+  return c.body(new Uint8Array(img.buf))
+})
 
 app.notFound(() => { throw notFound('No such API endpoint.') })
 app.onError((err, c) => toErrorResponse(err, c))
